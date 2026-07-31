@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: furnishfix-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: furnishfix
+      POSTGRES_PASSWORD: furnishfix
+      POSTGRES_DB: furnishfix
+    ports:
+      - "5432:5432"
+    volumes:
+      - furnishfix_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  furnishfix_postgres_data:

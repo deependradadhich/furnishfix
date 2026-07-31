@@ -1,0 +1,920 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  memberships           OrganizationMember[]
+  invitationsSent       Invitation[]
+  createdProjects       Project[]            @relation("ProjectCreatedBy")
+  designedRooms         Room[]               @relation("RoomDesigner")
+  assignedTasks         Task[]               @relation("TaskAssignee")
+  createdTasks          Task[]               @relation("TaskCreatedBy")
+  comments              Comment[]
+  uploadedFiles         Attachment[]
+  projectMemberships    ProjectMember[]
+  createdMoodboards     Moodboard[]          @relation("MoodboardCreatedBy")
+  createdQuotations     Quotation[]          @relation("QuotationCreatedBy")
+  createdPurchaseOrders PurchaseOrder[]      @relation("PurchaseOrderCreatedBy")
+  createdPayments       Payment[]            @relation("PaymentCreatedBy")
+  requestedApprovals    Approval[]           @relation("ApprovalRequestedBy")
+  decidedApprovals      Approval[]           @relation("ApprovalDecidedBy")
+  createdBoqs           Boq[]                @relation("BoqCreatedBy")
+  createdMeetings       Meeting[]            @relation("MeetingCreatedBy")
+  platformAdmin         PlatformAdmin?
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// FurnishFix domain models
+// Foundation + Core Project Management scope (Projects, Rooms, Tasks, Files).
+// A dedicated Client / Approval / Meeting module is deferred to the
+// Execution & Procurement roadmap phase — client info lives on Project for now.
+// ---------------------------------------------------------------------------
+
+enum ProjectVisibilityScope {
+  ALL_PROJECTS
+  ASSIGNED_PROJECTS
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum ProjectStage {
+  DESIGN
+  PROCUREMENT
+  EXECUTION
+  FINISHING
+  HANDOVER
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  OVERDUE
+}
+
+enum TaskPriority {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+  ARCHIVED
+}
+
+model Organization {
+  id        String             @id @default(cuid())
+  name      String
+  slug      String             @unique
+  code      String?            @unique
+  status    OrganizationStatus @default(ACTIVE)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  // Branding (schema only for now — the Branding module UI is a later phase).
+  logoUrl      String?
+  supportEmail String?
+  supportPhone String?
+  website      String?
+
+  members        OrganizationMember[]
+  invitations    Invitation[]
+  projects       Project[]
+  tasks          Task[]
+  attachments    Attachment[]
+  companyRoles   CompanyRole[]
+  projectRoles   ProjectRole[]
+  materials      Material[]
+  furniture      Furniture[]
+  quotations     Quotation[]
+  vendors        Vendor[]
+  purchaseOrders PurchaseOrder[]
+  payments       Payment[]
+  approvals      Approval[]
+  boqs           Boq[]
+  meetings       Meeting[]
+  subscription   Subscription?
+
+  @@map("organization")
+}
+
+model OrganizationMember {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  companyRoleId  String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyRole  CompanyRole  @relation(fields: [companyRoleId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([companyRoleId])
+  @@map("organization_member")
+}
+
+// `companyRoleId` (company invite) and `projectId`+`projectRoleId` (project
+// invite, for external Customer/Vendor contacts) are mutually exclusive —
+// enforced at the service layer, same discriminated-parent pattern already
+// used for Attachment's nullable FKs and Comment.taskId/projectId.
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String
+  companyRoleId  String?
+  projectId      String?
+  projectRoleId  String?
+  status         InvitationStatus @default(PENDING)
+  token          String           @unique
+  invitedById    String
+  expiresAt      DateTime
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation(fields: [invitedById], references: [id])
+  companyRole  CompanyRole? @relation(fields: [companyRoleId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectRole  ProjectRole? @relation(fields: [projectRoleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@map("invitation")
+}
+
+// ---------------------------------------------------------------------------
+// Authorization: Company Roles + Project Roles + granular Permissions.
+// Permission is a global, code-referenced catalog (requirePermission("task.create")).
+// CompanyRole/ProjectRole are org-scoped, DB-driven, and seeded per-org via
+// bootstrapDefaultRoles() so custom roles can be added later without code changes.
+// ---------------------------------------------------------------------------
+
+model Permission {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  module      String
+  action      String
+  description String?
+  createdAt   DateTime @default(now())
+
+  companyRoles CompanyRolePermission[]
+  projectRoles ProjectRolePermission[]
+
+  @@index([module])
+  @@map("permission")
+}
+
+model CompanyRole {
+  id                String                 @id @default(cuid())
+  organizationId    String
+  key               String
+  name              String
+  description       String?
+  isSystem          Boolean                @default(false)
+  bypassAllChecks   Boolean                @default(false)
+  projectVisibility ProjectVisibilityScope @default(ASSIGNED_PROJECTS)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      OrganizationMember[]
+  invitations  Invitation[]
+  permissions  CompanyRolePermission[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId])
+  @@map("company_role")
+}
+
+model ProjectRole {
+  id             String   @id @default(cuid())
+  organizationId String
+  key            String
+  name           String
+  description    String?
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      ProjectMember[]
+  permissions  ProjectRolePermission[]
+  invitations  Invitation[]
+
+  @@unique([organizationId, key])
+  @@index([organizationId])
+  @@map("project_role")
+}
+
+model CompanyRolePermission {
+  id            String   @id @default(cuid())
+  companyRoleId String
+  permissionId  String
+  createdAt     DateTime @default(now())
+
+  companyRole CompanyRole @relation(fields: [companyRoleId], references: [id], onDelete: Cascade)
+  permission  Permission  @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([companyRoleId, permissionId])
+  @@map("company_role_permission")
+}
+
+model ProjectRolePermission {
+  id            String   @id @default(cuid())
+  projectRoleId String
+  permissionId  String
+  createdAt     DateTime @default(now())
+
+  projectRole ProjectRole @relation(fields: [projectRoleId], references: [id], onDelete: Cascade)
+  permission  Permission  @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([projectRoleId, permissionId])
+  @@map("project_role_permission")
+}
+
+model ProjectMember {
+  id            String   @id @default(cuid())
+  projectId     String
+  userId        String
+  projectRoleId String
+  invitedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectRole ProjectRole @relation(fields: [projectRoleId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@index([projectRoleId])
+  @@map("project_member")
+}
+
+model Project {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  clientName     String
+  clientEmail    String?
+  clientPhone    String?
+  location       String?
+  budget         Decimal?     @db.Decimal(14, 2)
+  stage          ProjectStage @default(DESIGN)
+  createdById    String
+  archivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy      User            @relation("ProjectCreatedBy", fields: [createdById], references: [id])
+  rooms          Room[]
+  tasks          Task[]
+  attachments    Attachment[]
+  members        ProjectMember[]
+  quotations     Quotation[]
+  purchaseOrders PurchaseOrder[]
+  payments       Payment[]
+  approvals      Approval[]
+  boqs           Boq[]
+  meetings       Meeting[]
+  messages       Comment[]
+  invitations    Invitation[]
+
+  @@index([organizationId])
+  @@map("project")
+}
+
+model Room {
+  id         String       @id @default(cuid())
+  projectId  String
+  name       String
+  designerId String?
+  stage      ProjectStage @default(DESIGN)
+  progress   Int          @default(0)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  designer    User?        @relation("RoomDesigner", fields: [designerId], references: [id])
+  tasks       Task[]
+  attachments Attachment[]
+  moodboards  Moodboard[]
+
+  @@index([projectId])
+  @@map("room")
+}
+
+model Task {
+  id             String       @id @default(cuid())
+  organizationId String
+  projectId      String
+  roomId         String?
+  title          String
+  description    String?
+  status         TaskStatus   @default(TODO)
+  priority       TaskPriority @default(NONE)
+  assigneeId     String?
+  dueDate        DateTime?
+  completedAt    DateTime?
+  createdById    String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  room         Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  assignee     User?        @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdBy    User         @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  comments     Comment[]
+  attachments  Attachment[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([roomId])
+  @@index([assigneeId])
+  @@map("task")
+}
+
+// `taskId`/`projectId` are mutually exclusive (task comment vs. project chat
+// message) — Prisma can't express that as a schema constraint, so the service
+// layer enforces it via a discriminated union rather than a single function
+// taking two optional parent ids.
+model Comment {
+  id        String   @id @default(cuid())
+  taskId    String?
+  projectId String?
+  authorId  String
+  body      String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task    Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  project Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id])
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([taskId])
+  @@index([projectId])
+  @@map("comment")
+}
+
+model Attachment {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String?
+  roomId         String?
+  taskId         String?
+  moodboardId    String?
+  materialId     String?
+  furnitureId    String?
+  kind           String?
+  filename       String
+  url            String
+  size           Int
+  mimeType       String
+  uploadedById   String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  room         Room?        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  task         Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  moodboard    Moodboard?   @relation(fields: [moodboardId], references: [id], onDelete: Cascade)
+  material     Material?    @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  furniture    Furniture?   @relation(fields: [furnitureId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation(fields: [uploadedById], references: [id])
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([roomId])
+  @@index([taskId])
+  @@index([moodboardId])
+  @@index([materialId])
+  @@index([furnitureId])
+  @@map("attachment")
+}
+
+// ---------------------------------------------------------------------------
+// Interior Design Workflow: Materials/Furniture catalog, Moodboards, Quotations.
+// Reuses Attachment for reference images / catalog photos (see fields above)
+// rather than a parallel ReferenceImage model. The architecture doc's
+// Collection and ColorPalette models are simplified to a plain `category`
+// field and a `colors` array respectively — full grouping entities aren't
+// needed for a working v1 and can be introduced later without breaking this.
+// ---------------------------------------------------------------------------
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  APPROVED
+  REJECTED
+}
+
+model Material {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  category       String?
+  unitCost       Decimal? @db.Decimal(12, 2)
+  unit           String?
+  vendorName     String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  attachments  Attachment[]
+  moodboards   MoodboardMaterial[]
+
+  @@index([organizationId])
+  @@map("material")
+}
+
+model Furniture {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  category       String?
+  unitCost       Decimal? @db.Decimal(12, 2)
+  unit           String?
+  vendorName     String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  attachments  Attachment[]
+  moodboards   MoodboardFurniture[]
+
+  @@index([organizationId])
+  @@map("furniture")
+}
+
+model Moodboard {
+  id          String   @id @default(cuid())
+  roomId      String
+  name        String
+  createdById String
+  colors      String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  room        Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy   User                 @relation("MoodboardCreatedBy", fields: [createdById], references: [id])
+  attachments Attachment[]
+  materials   MoodboardMaterial[]
+  furniture   MoodboardFurniture[]
+
+  @@index([roomId])
+  @@map("moodboard")
+}
+
+model MoodboardMaterial {
+  id          String   @id @default(cuid())
+  moodboardId String
+  materialId  String
+  note        String?
+  createdAt   DateTime @default(now())
+
+  moodboard Moodboard @relation(fields: [moodboardId], references: [id], onDelete: Cascade)
+  material  Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([moodboardId, materialId])
+  @@map("moodboard_material")
+}
+
+model MoodboardFurniture {
+  id          String   @id @default(cuid())
+  moodboardId String
+  furnitureId String
+  note        String?
+  createdAt   DateTime @default(now())
+
+  moodboard Moodboard @relation(fields: [moodboardId], references: [id], onDelete: Cascade)
+  furniture Furniture @relation(fields: [furnitureId], references: [id], onDelete: Cascade)
+
+  @@unique([moodboardId, furnitureId])
+  @@map("moodboard_furniture")
+}
+
+model Quotation {
+  id             String          @id @default(cuid())
+  organizationId String
+  projectId      String
+  title          String
+  status         QuotationStatus @default(DRAFT)
+  validUntil     DateTime?
+  notes          String?
+  createdById    String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User                @relation("QuotationCreatedBy", fields: [createdById], references: [id])
+  lineItems    QuotationLineItem[]
+  payments     Payment[]
+  approvals    Approval[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@map("quotation")
+}
+
+model QuotationLineItem {
+  id          String   @id @default(cuid())
+  quotationId String
+  description String
+  category    String?
+  quantity    Decimal  @db.Decimal(10, 2)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+  @@map("quotation_line_item")
+}
+
+// ---------------------------------------------------------------------------
+// Execution & Procurement: Vendor directory, Purchase Orders, Payments,
+// Approvals. Internal-staff-facing management side only for this phase —
+// customer/vendor self-service login is the follow-up Client Portal phase
+// (see server/authorization/permission-service.ts hasProjectAccess, which
+// currently requires a CompanyRole and so blocks pure ProjectMember-only
+// users; fixing that is scoped to that phase, not this one).
+// ---------------------------------------------------------------------------
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  CONFIRMED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentDirection {
+  CLIENT
+  VENDOR
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Vendor {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  contactName    String?
+  email          String?
+  phone          String?
+  category       String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+
+  @@index([organizationId])
+  @@map("vendor")
+}
+
+model PurchaseOrder {
+  id             String              @id @default(cuid())
+  organizationId String
+  projectId      String
+  vendorId       String
+  title          String
+  status         PurchaseOrderStatus @default(DRAFT)
+  notes          String?
+  createdById    String
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  vendor       Vendor                  @relation(fields: [vendorId], references: [id])
+  createdBy    User                    @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id])
+  lineItems    PurchaseOrderLineItem[]
+  payments     Payment[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([vendorId])
+  @@map("purchase_order")
+}
+
+model PurchaseOrderLineItem {
+  id              String   @id @default(cuid())
+  purchaseOrderId String
+  description     String
+  quantity        Decimal  @db.Decimal(10, 2)
+  unitPrice       Decimal  @db.Decimal(12, 2)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId])
+  @@map("purchase_order_line_item")
+}
+
+model Payment {
+  id              String           @id @default(cuid())
+  organizationId  String
+  projectId       String
+  direction       PaymentDirection
+  quotationId     String?
+  purchaseOrderId String?
+  amount          Decimal          @db.Decimal(14, 2)
+  status          PaymentStatus    @default(PENDING)
+  dueDate         DateTime?
+  paidAt          DateTime?
+  method          String?
+  notes           String?
+  createdById     String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  quotation     Quotation?     @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  createdBy     User           @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([quotationId])
+  @@index([purchaseOrderId])
+  @@map("payment")
+}
+
+model Approval {
+  id             String         @id @default(cuid())
+  organizationId String
+  projectId      String
+  title          String
+  description    String?
+  quotationId    String?
+  status         ApprovalStatus @default(PENDING)
+  requestedById  String
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  quotation    Quotation?   @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  requestedBy  User         @relation("ApprovalRequestedBy", fields: [requestedById], references: [id])
+  decidedBy    User?        @relation("ApprovalDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([quotationId])
+  @@map("approval")
+}
+
+// ---------------------------------------------------------------------------
+// Internal ops modules: Bill of Quantities (procurement planning doc, not
+// sent to clients — contrast with Quotation), Meetings, and Project Chat
+// (Comment reused via nullable projectId, see the model above).
+// ---------------------------------------------------------------------------
+
+enum BoqStatus {
+  DRAFT
+  FINALIZED
+}
+
+model Boq {
+  id             String    @id @default(cuid())
+  organizationId String
+  projectId      String
+  title          String
+  status         BoqStatus @default(DRAFT)
+  notes          String?
+  createdById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("BoqCreatedBy", fields: [createdById], references: [id])
+  lineItems    BoqLineItem[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@map("boq")
+}
+
+model BoqLineItem {
+  id          String   @id @default(cuid())
+  boqId       String
+  description String
+  category    String?
+  quantity    Decimal  @db.Decimal(10, 2)
+  unit        String?
+  unitCost    Decimal  @db.Decimal(12, 2)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  boq Boq @relation(fields: [boqId], references: [id], onDelete: Cascade)
+
+  @@index([boqId])
+  @@map("boq_line_item")
+}
+
+model Meeting {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String
+  title          String
+  description    String?
+  scheduledAt    DateTime
+  location       String?
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("MeetingCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@map("meeting")
+}
+
+// ---------------------------------------------------------------------------
+// FurnishFix Platform layer — sits above Organization ("Interior Design
+// Company" in the multi-tenant spec is the existing Organization model,
+// extended above, not duplicated). PlatformAdmin is a marker row exactly like
+// OrganizationMember/ProjectMember mark the other two identity tracks — same
+// User/Account/Session login, no parallel auth system. A PlatformAdmin
+// context never carries an organizationId, which is what makes "Super Admin
+// never sees company data" structurally true rather than policy-enforced:
+// every org-scoped query requires an organizationId this track never has.
+// ---------------------------------------------------------------------------
+
+model PlatformAdmin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("platform_admin")
+}
+
+enum SubscriptionPlan {
+  STARTER
+  STUDIO
+  AGENCY
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+model Subscription {
+  id             String             @id @default(cuid())
+  organizationId String             @unique
+  plan           SubscriptionPlan
+  status         SubscriptionStatus @default(TRIAL)
+  trialStart     DateTime?
+  trialEnd       DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("subscription")
+}
+
+enum DemoRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CONVERTED
+}
+
+// Pre-tenant sales lead — deliberately no FK to Organization; set once
+// Phase 2's "Convert to Customer" action creates one via convertedOrganizationId.
+model DemoRequest {
+  id                      String            @id @default(cuid())
+  companyName             String
+  contactName             String
+  email                   String
+  phone                   String?
+  city                    String?
+  state                   String?
+  companySize             Int?
+  activeProjectsApprox    Int?
+  preferredDate           DateTime?
+  preferredTime           String?
+  notes                   String?
+  status                  DemoRequestStatus @default(PENDING)
+  convertedOrganizationId String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  @@map("demo_request")
+}
