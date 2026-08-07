@@ -63,6 +63,8 @@ export async function inviteMember(input: {
   email: string;
   companyRoleId: string;
   invitedById: string;
+  /** Set only by platformCreateOrganization() — drives the branded onboarding screen. */
+  isCompanyAdminInvite?: boolean;
 }) {
   const existingMember = await prisma.organizationMember.findFirst({
     where: { organizationId: input.organizationId, user: { email: input.email } },
@@ -84,6 +86,7 @@ export async function inviteMember(input: {
       invitedById: input.invitedById,
       token,
       expiresAt,
+      isCompanyAdminInvite: input.isCompanyAdminInvite ?? false,
     },
   });
 }

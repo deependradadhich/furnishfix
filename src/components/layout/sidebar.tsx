@@ -7,7 +7,13 @@ import { WORKSPACE_NAV } from "@/config/nav";
 import { useUIStore } from "@/stores/ui-store";
 import { cn } from "@/lib/utils";
 
-export function Sidebar({ organizationName }: { organizationName: string }) {
+export function Sidebar({
+  organizationName,
+  organizationLogoUrl,
+}: {
+  organizationName: string;
+  organizationLogoUrl?: string | null;
+}) {
   const pathname = usePathname();
   const collapsed = useUIStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useUIStore((s) => s.toggleSidebar);
@@ -26,7 +32,17 @@ export function Sidebar({ organizationName }: { organizationName: string }) {
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-h4 font-semibold text-ink">FurnishFix</p>
-            <p className="truncate text-caption text-ink-muted">{organizationName}</p>
+            <div className="flex items-center gap-1.5">
+              {organizationLogoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={organizationLogoUrl}
+                  alt=""
+                  className="size-3.5 shrink-0 rounded-sm object-contain"
+                />
+              )}
+              <p className="truncate text-caption text-ink-muted">{organizationName}</p>
+            </div>
           </div>
         )}
       </div>
@@ -52,13 +68,18 @@ export function Sidebar({ organizationName }: { organizationName: string }) {
         })}
       </nav>
 
-      <button
-        onClick={toggleSidebar}
-        className="flex items-center gap-2 border-t border-border px-4 py-3 text-small text-ink-muted transition-colors hover:text-ink"
-      >
-        {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
-        {!collapsed && "Collapse"}
-      </button>
+      <div className="border-t border-border">
+        <button
+          onClick={toggleSidebar}
+          className="flex w-full items-center gap-2 px-4 py-3 text-small text-ink-muted transition-colors hover:text-ink"
+        >
+          {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
+          {!collapsed && "Collapse"}
+        </button>
+        {!collapsed && (
+          <p className="pb-3 text-center text-caption text-ink-muted">Powered by FurnishFix</p>
+        )}
+      </div>
     </aside>
   );
 }

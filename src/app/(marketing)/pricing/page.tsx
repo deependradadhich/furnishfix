@@ -79,7 +79,7 @@ export default function PricingPage() {
               ))}
             </ul>
             <Button asChild variant={plan.highlighted ? "primary" : "secondary"}>
-              <Link href="/sign-up">Get Started</Link>
+              <Link href="/request-demo">Request a Demo</Link>
             </Button>
           </Card>
         ))}

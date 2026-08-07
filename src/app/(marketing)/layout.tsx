@@ -34,7 +34,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
               Sign in
             </Link>
             <Button asChild size="sm">
-              <Link href="/sign-up">Get Started</Link>
+              <Link href="/request-demo">Request a Demo</Link>
             </Button>
           </div>
         </div>

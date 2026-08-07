@@ -8,6 +8,7 @@ import {
   SwatchBook,
   Armchair,
   Building2,
+  ClipboardList,
 } from "lucide-react";
 
 export interface NavItem {
@@ -25,4 +26,10 @@ export const WORKSPACE_NAV: NavItem[] = [
   { label: "Vendors", href: "/vendors", icon: Building2 },
   { label: "Files", href: "/files", icon: FileText },
   { label: "Settings", href: "/settings", icon: Settings },
+];
+
+export const PLATFORM_NAV: NavItem[] = [
+  { label: "Dashboard", href: "/super-admin", icon: LayoutDashboard },
+  { label: "Companies", href: "/super-admin/companies", icon: Building2 },
+  { label: "Demo Requests", href: "/super-admin/demo-requests", icon: ClipboardList },
 ];

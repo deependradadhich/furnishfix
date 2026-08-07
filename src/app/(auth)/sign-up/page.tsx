@@ -8,9 +8,9 @@ export default function SignUpPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="text-center">
-        <h1 className="text-h2 font-semibold text-ink">Create your workspace</h1>
+        <h1 className="text-h2 font-semibold text-ink">Create your account</h1>
         <p className="mt-1 text-small text-ink-muted">
-          Start managing projects with FurnishFix
+          Sign up to accept an invitation from your company or client
         </p>
       </div>
       <Suspense>

@@ -4,6 +4,7 @@ import { getSession } from "@/server/auth/session";
 import { prisma } from "@/server/db/client";
 import { Button } from "@/components/ui/button";
 import { acceptInvitationAction } from "@/features/organizations/actions/accept-invitation";
+import { CompanyAdminOnboardingForm } from "@/features/organizations/components/company-admin-onboarding-form";
 
 export default async function InvitePage({
   params,
@@ -28,6 +29,17 @@ export default async function InvitePage({
           </p>
         </div>
       </div>
+    );
+  }
+
+  if (invitation.isCompanyAdminInvite) {
+    return (
+      <CompanyAdminOnboardingForm
+        token={token}
+        email={invitation.email}
+        companyName={invitation.organization.name}
+        alreadySignedIn={!!session}
+      />
     );
   }
 

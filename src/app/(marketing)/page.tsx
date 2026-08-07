@@ -52,8 +52,8 @@ export default function MarketingHomePage() {
         </p>
         <div className="mt-8 flex items-center justify-center gap-3">
           <Button asChild size="lg">
-            <Link href="/sign-up">
-              Get Started Free
+            <Link href="/request-demo">
+              Request a Demo
               <ArrowRight />
             </Link>
           </Button>

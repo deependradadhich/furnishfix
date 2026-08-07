@@ -211,6 +211,10 @@ model Invitation {
   invitedById    String
   expiresAt      DateTime
   createdAt      DateTime         @default(now())
+  // True only for the Company Admin invite platformCreateOrganization() issues —
+  // drives the branded onboarding screen at /invite/[token] instead of the
+  // generic "Join {org}" card every other invite type gets.
+  isCompanyAdminInvite Boolean    @default(false)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invitedBy    User         @relation(fields: [invitedById], references: [id])

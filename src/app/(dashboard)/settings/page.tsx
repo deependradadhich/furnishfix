@@ -4,6 +4,7 @@ import { getOrganizationWithMembers } from "@/server/organization/service";
 import { getCompanyRoles } from "@/server/authorization/service";
 import { hasCompanyPermission } from "@/server/authorization/permission-service";
 import { OrganizationNameForm } from "@/features/organizations/components/organization-name-form";
+import { OrganizationLogoForm } from "@/features/organizations/components/organization-logo-form";
 import { InviteMemberDialog } from "@/features/organizations/components/invite-member-dialog";
 import { MembersTable } from "@/features/organizations/components/members-table";
 
@@ -29,6 +30,13 @@ export default async function SettingsPage() {
         <h2 className="text-h3 font-semibold text-ink">Workspace</h2>
         <div className="rounded-card border border-border bg-surface p-5">
           <OrganizationNameForm initialName={organization.name} disabled={!canManageSettings} />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-h3 font-semibold text-ink">Branding</h2>
+        <div className="rounded-card border border-border bg-surface p-5">
+          <OrganizationLogoForm initialLogoUrl={organization.logoUrl} disabled={!canManageSettings} />
         </div>
       </section>
 

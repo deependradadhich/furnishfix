@@ -175,3 +175,57 @@ const BOQ_STATUS_LABEL = {
 export function BoqStatusBadge({ status }: { status: keyof typeof BOQ_STATUS_VARIANT }) {
   return <Badge variant={BOQ_STATUS_VARIANT[status]}>{BOQ_STATUS_LABEL[status]}</Badge>;
 }
+
+const ORGANIZATION_STATUS_VARIANT = {
+  ACTIVE: "success",
+  SUSPENDED: "danger",
+  INACTIVE: "neutral",
+  ARCHIVED: "neutral",
+} as const;
+
+const ORGANIZATION_STATUS_LABEL = {
+  ACTIVE: "Active",
+  SUSPENDED: "Suspended",
+  INACTIVE: "Inactive",
+  ARCHIVED: "Archived",
+} as const;
+
+export function OrganizationStatusBadge({ status }: { status: keyof typeof ORGANIZATION_STATUS_VARIANT }) {
+  return <Badge variant={ORGANIZATION_STATUS_VARIANT[status]}>{ORGANIZATION_STATUS_LABEL[status]}</Badge>;
+}
+
+const SUBSCRIPTION_STATUS_VARIANT = {
+  TRIAL: "warning",
+  ACTIVE: "success",
+  EXPIRED: "neutral",
+  CANCELLED: "danger",
+} as const;
+
+const SUBSCRIPTION_STATUS_LABEL = {
+  TRIAL: "Trial",
+  ACTIVE: "Active",
+  EXPIRED: "Expired",
+  CANCELLED: "Cancelled",
+} as const;
+
+export function SubscriptionStatusBadge({ status }: { status: keyof typeof SUBSCRIPTION_STATUS_VARIANT }) {
+  return <Badge variant={SUBSCRIPTION_STATUS_VARIANT[status]}>{SUBSCRIPTION_STATUS_LABEL[status]}</Badge>;
+}
+
+const DEMO_REQUEST_STATUS_VARIANT = {
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+  CONVERTED: "primary",
+} as const;
+
+const DEMO_REQUEST_STATUS_LABEL = {
+  PENDING: "Pending",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  CONVERTED: "Converted",
+} as const;
+
+export function DemoRequestStatusBadge({ status }: { status: keyof typeof DEMO_REQUEST_STATUS_VARIANT }) {
+  return <Badge variant={DEMO_REQUEST_STATUS_VARIANT[status]}>{DEMO_REQUEST_STATUS_LABEL[status]}</Badge>;
+}

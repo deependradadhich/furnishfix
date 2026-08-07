@@ -127,6 +127,7 @@ async function bootstrapRoles(organizationId: string) {
 async function main() {
   console.log("Seeding FurnishFix demo data…");
 
+  await prisma.demoRequest.deleteMany();
   await prisma.organization.deleteMany();
   await prisma.session.deleteMany();
   await prisma.account.deleteMany();
@@ -656,6 +657,54 @@ async function main() {
   console.log("  - rahul.sharma@example.com          (Customer on Sharma Residence — /portal)");
   console.log("  - rajesh@rajmarbleworks.example.com (Vendor on Sharma Residence — /portal)");
   console.log("  - admin@furnishfix.dev               (Platform Admin — /super-admin)");
+
+  // --- Demo requests — pre-tenant sales leads for the Super Admin Portal ----
+  await prisma.demoRequest.createMany({
+    data: [
+      {
+        companyName: "Nair Interior Concepts",
+        contactName: "Meera Nair",
+        email: "meera@nairinteriors.example.com",
+        phone: "+91 98450 22110",
+        city: "Kochi",
+        state: "Kerala",
+        companySize: 8,
+        activeProjectsApprox: 5,
+        preferredDate: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000),
+        preferredTime: "11:00 AM",
+        notes: "Looking to replace spreadsheets for project tracking across two offices.",
+        status: "PENDING",
+      },
+      {
+        companyName: "Bhatt & Sons Design Studio",
+        contactName: "Aryan Bhatt",
+        email: "aryan@bhattdesigns.example.com",
+        phone: "+91 99870 44521",
+        city: "Ahmedabad",
+        state: "Gujarat",
+        companySize: 15,
+        activeProjectsApprox: 12,
+        preferredDate: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000),
+        preferredTime: "3:30 PM",
+        notes: "Interested in vendor and purchase order management specifically.",
+        status: "PENDING",
+      },
+      {
+        companyName: "Chatterjee Living Spaces",
+        contactName: "Ritika Chatterjee",
+        email: "ritika@chatterjeeliving.example.com",
+        phone: "+91 98300 77654",
+        city: "Kolkata",
+        state: "West Bengal",
+        companySize: 4,
+        activeProjectsApprox: 3,
+        preferredTime: "Morning",
+        notes: "Small studio, mainly wants client-facing project updates.",
+        status: "APPROVED",
+      },
+    ],
+  });
+  console.log("Seeded 3 demo requests (2 pending, 1 approved).");
 }
 
 main()

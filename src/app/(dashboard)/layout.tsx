@@ -15,7 +15,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <PermissionsProvider permissions={permissions}>
       <div className="flex h-screen overflow-hidden bg-background">
-        <Sidebar organizationName={membership?.organization.name ?? "Workspace"} />
+        <Sidebar
+          organizationName={membership?.organization.name ?? "Workspace"}
+          organizationLogoUrl={membership?.organization.logoUrl ?? null}
+        />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar user={session.user} />
           <main className="flex-1 overflow-y-auto p-6">{children}</main>
